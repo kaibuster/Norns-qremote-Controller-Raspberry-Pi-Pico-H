@@ -11,14 +11,14 @@
 #  WIRING
 #  ─────────────────────────────────────────────────────────────────────────────
 #  ARCADE BUTTONS  (normally-open — one leg to GPIO, other leg to GND)
-#    K1  →  GP2
-#    K2  →  GP3
-#    K3  →  GP4
+#    K1  →  GP18
+#    K2  →  GP2
+#    K3  →  GP22
 #
 #  ROTARY ENCODERS  (EC11 or similar, 2-pin quadrature — no push needed)
-#    E1 CLK (A)  →  GP6      E1 DT (B)  →  GP7
-#    E2 CLK (A)  →  GP9      E2 DT (B)  →  GP10
-#    E3 CLK (A)  →  GP12     E3 DT (B)  →  GP13
+#    E1 CLK (A)  →  GP7      E1 DT (B)  →  GP8
+#    E2 CLK (A)  →  GP20     E2 DT (B)  →  GP16   ← CLK/DT swapped to reverse direction
+#    E3 CLK (A)  →  GP13     E3 DT (B)  →  GP14
 #    All encoder GND pins → GND
 #    Do NOT connect encoder VCC — internal pull-ups are used
 #
@@ -58,9 +58,9 @@ BTN_ON_VALUE    = 127         # sent on button press
 BTN_OFF_VALUE   = 0           # sent on button release
 
 # GPIO pin assignments
-BTN_PINS        = [board.GP2,  board.GP3,  board.GP4 ]   # K1, K2, K3
-ENC_CLK_PINS    = [board.GP6,  board.GP9,  board.GP12]   # E1, E2, E3 CLK
-ENC_DT_PINS     = [board.GP7,  board.GP10, board.GP13]   # E1, E2, E3 DT
+BTN_PINS        = [board.GP18, board.GP2,  board.GP22]   # K1, K2, K3
+ENC_CLK_PINS    = [board.GP7,  board.GP20, board.GP13]   # E1, E2, E3 CLK
+ENC_DT_PINS     = [board.GP8,  board.GP16, board.GP14]   # E1, E2, E3 DT  (E2 swapped to reverse)
 
 # Debounce timings (seconds)
 BTN_DEBOUNCE_S  = 0.005       # 5 ms — suits most arcade buttons
@@ -117,14 +117,13 @@ while True:
     # ── Arcade buttons (K1 / K2 / K3) ────────────────────────────────────────
     for i, btn in enumerate(buttons):
         reading = btn.value                      # True = not pressed (pull-up)
-        if reading != btn_state[i]:
-            if (now - btn_last_time[i]) >= BTN_DEBOUNCE_S:
-                btn_state[i]     = reading
-                btn_last_time[i] = now
-                value = BTN_OFF_VALUE if reading else BTN_ON_VALUE
-                midi.send(ControlChange(BTN_CC[i], value))
-                print(f"K{i+1} {'released' if reading else 'pressed'} "
-                      f"-> CC {BTN_CC[i]} val {value}")
+        if reading != btn_state[i] and (now - btn_last_time[i]) >= BTN_DEBOUNCE_S:
+            btn_state[i]     = reading
+            btn_last_time[i] = now
+            value = BTN_OFF_VALUE if reading else BTN_ON_VALUE
+            midi.send(ControlChange(BTN_CC[i], value))
+            print(f"K{i+1} {'released' if reading else 'pressed'} "
+                  f"-> CC {BTN_CC[i]} val {value}")
 
     # ── Rotary encoders (E1 / E2 / E3) ───────────────────────────────────────
     for i in range(3):
@@ -143,3 +142,5 @@ while True:
                         midi.send(ControlChange(ENC_CC[i], ENC_CCW_VALUE))
                         print(f"E{i+1} CCW -> CC {ENC_CC[i]} val {ENC_CCW_VALUE}")
             enc_last_clk[i] = clk_val
+
+    time.sleep(0.001)
